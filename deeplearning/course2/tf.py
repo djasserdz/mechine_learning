@@ -1,7 +1,48 @@
 #!/usr/bin/env python
 # coding: utf-8
 
-# In[27]:
+# In[ ]:
+
+
+import tensorflow as tf
+
+# List all available GPUs
+gpus = tf.config.list_physical_devices('GPU')
+print(gpus)
+
+
+# In[ ]:
+
+
+gpus = tf.config.list_physical_devices('GPU')
+if gpus:
+  # Restrict TensorFlow to only use the first GPU
+  try:
+    tf.config.set_visible_devices(gpus[0], 'GPU')
+    logical_gpus = tf.config.list_logical_devices('GPU')
+    print(len(gpus), "Physical GPUs,", len(logical_gpus), "Logical GPU")
+  except RuntimeError as e:
+    # Visible devices must be set before GPUs have been initialized
+    print(e)
+
+
+
+# In[ ]:
+
+
+tf.debugging.set_log_device_placement(True)
+
+# Place tensors on the CPU
+with tf.device('/CPU:0'):
+  a = tf.constant([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+  b = tf.constant([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+
+# Run on the GPU
+c = tf.matmul(a, b)
+print(c)
+
+
+# In[1]:
 
 
 import numpy as np
@@ -14,7 +55,7 @@ from sklearn.model_selection import train_test_split
 import matplotlib.pyplot as plt
 
 
-# In[21]:
+# In[2]:
 
 
 (X_train,Y_train) , (X_test,Y_test) = mnist.load_data()
@@ -35,31 +76,31 @@ print(f"X val shape : {x_val.shape}")
 print(f"Y val shape : {y_val.shape}")
 
 
-# In[22]:
+# In[3]:
 
 
-l2_lambda=0.001
+l2_lambda=0.0001
 regularizer = tf.keras.regularizers.L2(l2_lambda)
 
 
-# In[ ]:
+# In[5]:
 
 
 model = Sequential([
     tf.keras.Input(shape=(X_train.shape[1],)),
+    Dense(units=512, kernel_regularizer=regularizer),
+    BatchNormalization(),
+    tf.keras.layers.Activation("relu"),
+    Dropout(0.25),
     Dense(units=256, kernel_regularizer=regularizer),
     BatchNormalization(),
     tf.keras.layers.Activation("relu"),
-    Dropout(0.3),
+    Dropout(0.2),
     Dense(units=128, kernel_regularizer=regularizer),
     BatchNormalization(),
     tf.keras.layers.Activation("relu"),
-    Dropout(0.2),
+    Dropout(0.15),
     Dense(units=64, kernel_regularizer=regularizer),
-    BatchNormalization(),
-    tf.keras.layers.Activation("relu"),
-    Dropout(0.1),
-    Dense(units=32, kernel_regularizer=regularizer),
     BatchNormalization(),
     tf.keras.layers.Activation("relu"),
     Dropout(0.1),
@@ -68,23 +109,24 @@ model = Sequential([
 model.summary()
 
 
-# In[24]:
+# In[6]:
 
 
 model.compile(
-    optimizer='adam',
+    optimizer=tf.keras.optimizers.Adam(learning_rate=0.001),
     loss='categorical_crossentropy',
     metrics=['accuracy']
 )
 
 
-# In[26]:
+# In[7]:
 
 
-history=model.fit(X_train,Y_train,validation_data=(x_val,y_val),epochs=50,batch_size=64)
+with tf.device('/GPU:0'):
+ history=model.fit(X_train,Y_train,validation_data=(x_val,y_val),epochs=50,batch_size=64,verbose=1)
 
 
-# In[32]:
+# In[8]:
 
 
 plt.figure(figsize=(12, 4))
@@ -113,7 +155,7 @@ plt.tight_layout()
 plt.show()
 
 
-# In[35]:
+# In[9]:
 
 
 def predict(model, X):
@@ -148,7 +190,7 @@ def evaluate_model(model, X, Y, num_samples_to_show=10):
     return acc
 
 
-# In[36]:
+# In[10]:
 
 
 print("train accuracy")
@@ -161,10 +203,4 @@ print("test accuracy")
 
 # Evaluate test data
 evaluate_model(model,x_test,y_test,20)
-
-
-# In[ ]:
-
-
-
 
